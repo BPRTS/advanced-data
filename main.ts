@@ -106,7 +106,7 @@ export default class MyPlugin extends Plugin {
 						if (isMultiple) {
 							// Ensure cellValue is an array for multi-select
 							const currentValues: string[] = Array.isArray(cellValue) ? cellValue : [];
-							
+
 							// Create a container div that will hold the tags
 							const tagContainer = cell.createDiv({ cls: 'adv-data-multi-option-cell' });
 							// Add inline styles for static export
@@ -206,68 +206,73 @@ export default class MyPlugin extends Plugin {
 
 						// --- Single-select option logic (unchanged) ---
 
-						// Create a wrapper for custom styling, as we can't easily style the select element itself.
-						const selectWrapper = cell.createDiv({ cls: 'adv-data-select-wrapper' });
-						const select = selectWrapper.createEl('select');
-						if (isMultiple) {
-							select.setAttribute('multiple', 'true');
-						}
-
-						// Add the 'selected' attribute to the correct option for static export
-						optionsArray.forEach((opt: string) => {
-							const optionEl = select.createEl('option', { text: opt, value: opt });
-							if (opt === cellValue) { // Use setAttribute for static HTML export
-								optionEl.setAttribute('selected', 'true');
-							}
-						});
-
-						// Apply Rainbow theme styling if applicable
-						if (col.theme === 'Rainbow') {
-							select.addClass('rainbow-theme');
-							select.style.backgroundColor = optionColorMap.get(cellValue) || '';
-							select.style.borderRadius = '8px';
-							select.style.border = 'none';
-							select.style.fontWeight = '600';
-							select.style.color = '#111';
-						}
-
-						select.disabled = !isEditable;
-
-						select.onchange = async () => {
-							let newValue: string | string[];
+						if (!isEditable) {
+							cell.setText(cellValue);
+						} else {
+							// Create a wrapper for custom styling, as we can't easily style the select element itself.
+							const selectWrapper = cell.createDiv({ cls: 'adv-data-select-wrapper' });
+							const select = selectWrapper.createEl('select');
+							// isMultiple is always false here due to early return above, but keeping for consistency if logic changes
 							if (isMultiple) {
-								newValue = Array.from(select.selectedOptions).map(opt => opt.value);
-							} else {
-								newValue = select.value;
+								select.setAttribute('multiple', 'true');
 							}
 
-							// Update the in-memory data. For multi-select, this will be an array.
-							tableStore.data[rowIndex][col.id] = newValue;
+							// Add the 'selected' attribute to the correct option for static export
+							optionsArray.forEach((opt: string) => {
+								const optionEl = select.createEl('option', { text: opt, value: opt });
+								if (opt === cellValue) { // Use setAttribute for static HTML export
+									optionEl.setAttribute('selected', 'true');
+								}
+							});
 
-							// Update styling if it's a rainbow theme
-							if (col.theme === 'Rainbow' && typeof newValue === 'string') {
-								select.style.backgroundColor = optionColorMap.get(newValue) || '';
+							// Apply Rainbow theme styling if applicable
+							if (col.theme === 'Rainbow') {
+								select.addClass('rainbow-theme');
+								select.style.backgroundColor = optionColorMap.get(cellValue) || '';
+								select.style.borderRadius = '8px';
+								select.style.border = 'none';
+								select.style.fontWeight = '600';
+								select.style.color = '#111';
 							}
 
-							// Save the change to the file
-							await this.app.vault.adapter.write(dataFilePath, JSON.stringify(tableStore, null, 2));
-						};
-					} else if (col.type === 'string') {
-						const input = cell.createEl('input', { type: 'text' });
-						input.value = cellValue;
-						input.setAttribute('value', cellValue); // For static export
+							select.onchange = async () => {
+								let newValue: string | string[];
+								if (isMultiple) {
+									newValue = Array.from(select.selectedOptions).map(opt => opt.value);
+								} else {
+									newValue = select.value;
+								}
 
-						input.disabled = !isEditable;
-
-						input.onblur = async () => {
-							const newValue = input.value;
-							if (newValue !== tableStore.data[rowIndex][col.id]) {
+								// Update the in-memory data. For multi-select, this will be an array.
 								tableStore.data[rowIndex][col.id] = newValue;
+
+								// Update styling if it's a rainbow theme
+								if (col.theme === 'Rainbow' && typeof newValue === 'string') {
+									select.style.backgroundColor = optionColorMap.get(newValue) || '';
+								}
+
+								// Save the change to the file
 								await this.app.vault.adapter.write(dataFilePath, JSON.stringify(tableStore, null, 2));
-								// Update attribute for future exports without full reload
-								input.setAttribute('value', newValue);
-							}
-						};
+							};
+						}
+					} else if (col.type === 'string') {
+						if (!isEditable) {
+							cell.setText(cellValue);
+						} else {
+							const input = cell.createEl('input', { type: 'text' });
+							input.value = cellValue;
+							input.setAttribute('value', cellValue); // For static export
+
+							input.onblur = async () => {
+								const newValue = input.value;
+								if (newValue !== tableStore.data[rowIndex][col.id]) {
+									tableStore.data[rowIndex][col.id] = newValue;
+									await this.app.vault.adapter.write(dataFilePath, JSON.stringify(tableStore, null, 2));
+									// Update attribute for future exports without full reload
+									input.setAttribute('value', newValue);
+								}
+							};
+						}
 					} else {
 						// For multi-select, cellValue might be an array. Display it as a comma-separated string.
 						if (Array.isArray(cellValue)) {
@@ -322,7 +327,7 @@ export default class MyPlugin extends Plugin {
 								// Add delete button
 								const actionCell = row.createEl("td");
 								const deleteButton = actionCell.createEl("button");
-								setIcon(deleteButton, "trash-2");							deleteButton.onclick = () => {
+								setIcon(deleteButton, "trash-2"); deleteButton.onclick = () => {
 									// Find the actual index in the master data array before splicing
 									const masterIndex = tableStore.data.indexOf(rowData);
 									if (masterIndex > -1) {
@@ -374,7 +379,7 @@ export default class MyPlugin extends Plugin {
 									// Add delete button
 									const actionCell = row.createEl("td");
 									const deleteButton = actionCell.createEl("button");
-									setIcon(deleteButton, "trash-2");								deleteButton.onclick = () => {
+									setIcon(deleteButton, "trash-2"); deleteButton.onclick = () => {
 										// Find the actual index in the master data array before splicing
 										// Use originalRowIndex which correctly maps to the tableStore.data array
 										if (originalRowIndex > -1 && originalRowIndex < tableStore.data.length) {
@@ -446,7 +451,7 @@ export default class MyPlugin extends Plugin {
 
 					const inputs: Record<string, HTMLInputElement | HTMLSelectElement | HTMLDivElement> = {};
 					const multiSelectValues: Record<string, string[]> = {};
-					
+
 					tableConfig.columns.forEach((col: any) => {
 						const inputContainer = form.createDiv({ cls: "form-item" });
 						inputContainer.style.display = 'flex';
@@ -570,7 +575,7 @@ export default class MyPlugin extends Plugin {
 						for (const col of tableConfig.columns) {
 							const input = inputs[col.id];
 							// Check if this is a multi-select column
-							if (col.type === 'option' && col.options && 
+							if (col.type === 'option' && col.options &&
 								(col.options.multiple === true || String(col.options.multiple).toLowerCase() === 'true')) {
 								newEntry[col.id] = multiSelectValues[col.id] || [];
 							} else if (input && 'value' in input) {
@@ -591,7 +596,7 @@ export default class MyPlugin extends Plugin {
 						for (const col of tableConfig.columns) {
 							const input = inputs[col.id];
 							// Check if this is a multi-select column
-							if (col.type === 'option' && col.options && 
+							if (col.type === 'option' && col.options &&
 								(col.options.multiple === true || String(col.options.multiple).toLowerCase() === 'true')) {
 								multiSelectValues[col.id] = [];
 								// Trigger a re-render of the tag container would require storing the render function
